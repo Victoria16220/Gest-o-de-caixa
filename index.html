@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>No Click — PDV & Gestão de Caixa</title>
+
+  <!-- Fonte -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg: #f4f7fb;
+      --card: #ffffff;
+      --primary: #0b63d6;
+      --muted: #64748b;
+      --success: #10b981;
+      --danger: #f97316;
+      --shadow: 0 10px 30px rgba(12,20,40,0.06);
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial; margin:0; background:var(--bg); color:#0f172a; -webkit-font-smoothing:antialiased}
+    header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:linear-gradient(90deg,var(--primary),#1157c6);color:white}
+    header .brand{display:flex;align-items:center;gap:12px}
+    header .brand .logo{width:46px;height:46px;border-radius:10px;background:white;color:var(--primary);display:flex;align-items:center;justify-content:center;font-weight:700}
+    header .info{font-size:13px;opacity:0.95}
+    main{padding:18px;display:grid;grid-template-columns:320px 1fr 360px;gap:18px}
+    @media (max-width:1100px){ main{grid-template-columns:1fr; padding:12px} .right-col{order:3} .center-col{order:2} .left-col{order:1} }
+    .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:var(--shadow)}
+    h2{margin:0 0 8px;font-size:16px}
+    .small{font-size:13px;color:var(--muted)}
+    /* Left column - produtos */
+    .products{display:flex;flex-wrap:wrap;gap:8px}
+    .product{border:1px solid #e6edf6;padding:10px;border-radius:8px;min-width:48%;cursor:pointer;background:linear-gradient(180deg,#fff,#fbfdff)}
+    .product strong{display:block}
+    .form-row{margin-top:8px}
+    input[type=text], input[type=number], select{width:100%;padding:8px;border-radius:8px;border:1px solid #e6edf6}
+    .btn{padding:8px 12px;border-radius:8px;border:0;cursor:pointer}
+    .btn.primary{background:var(--primary);color:white}
+    .btn.ghost{background:transparent;border:1px solid #cbd5e1}
+    /* Mesas */
+    .mesas-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+    .mesa{background:linear-gradient(180deg,#fff,#fbfdff);padding:12px;border-radius:10px;text-align:center;cursor:pointer;box-shadow:0 6px 14px rgba(12,20,40,0.04);border:2px solid transparent}
+    .mesa h3{margin:6px 0;font-size:18px}
+    .mesa .status{font-size:12px;color:var(--muted)}
+    .mesa.livre{border-color:var(--success)}
+    .mesa.ocupada{border-color:var(--danger)}
+    /* Right column - pedido/caixa */
+    .carrinho{background:#f8fafc;padding:10px;border-radius:8px;min-height:140px}
+    .carrinho ul{margin:0;padding:0;list-style:none;max-height:220px;overflow:auto}
+    .carrinho li{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px dashed rgba(2,6,23,0.04);align-items:center}
+    .qty{display:inline-flex;align-items:center;gap:6px}
+    .qty button{padding:6px 8px;border-radius:6px;border:1px solid #e6edf6;background:white;cursor:pointer}
+    .actions{display:flex;gap:8px;margin-top:10px}
+    footer{padding:16px;text-align:center;color:var(--muted);font-size:13px}
+    /* small helpers */
+    .row{display:flex;gap:8px;align-items:center}
+    .flex{display:flex;gap:8px}
+    .spaced{display:flex;justify-content:space-between;align-items:center}
+    .tag{background:#eef2ff;padding:4px 8px;border-radius:999px;font-size:12px;color:var(--muted)}
+    /* responsive tweaks */
+    @media (max-width:520px){
+      .product{min-width:100%}
+      .qty button{padding:6px}
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">No</div>
+    <div>
+      <div style="font-weight:700">No Click — PDV</div>
+      <div class="small">Gestão de mesas + caixa — protótipo local</div>
+    </div>
+  </div>
+  <div class="info">
+    Operador: <strong>Usuário</strong><br>
+    <span id="dataAgora"></span>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: Produtos -->
+  <div class="left-col">
+    <div class="card">
+      <h2>Produtos rápidos</h2>
+      <div class="small">Clique para adicionar à mesa selecionada.</div>
+      <div id="produtos" class="products" style="margin-top:10px"></div>
+
+      <div style="margin-top:12px">
+        <h2 style="font-size:15px">Novo produto</h2>
+        <div class="form-row"><label class="small">Nome</label><input id="novoNome" type="text" placeholder="Ex: Pastel"></div>
+        <div class="form-row"><label class="small">Preço (R$)</label><input id="novoPreco" type="number" step="0.01" value="5.00"></div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button id="btnAddProd" class="btn primary">Adicionar</button>
+          <button id="btnResetProds" class="btn ghost">Resetar</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card">
+      <h2>Configurações rápidas</h2>
+      <div class="small">Número de mesas</div>
+      <div class="row" style="margin-top:8px">
+        <input id="inputNumMesas" type="number" min="1" max="50" value="12" />
+        <button id="btnRedefinirMesas" class="btn ghost">Aplicar</button>
+      </div>
+      <div style="margin-top:10px" class="small">Observação: redefinir mesas limpa pedidos atuais.</div>
+    </div>
+  </div>
+
+  <!-- CENTER: Mesas -->
+  <div class="center-col">
+    <div class="card">
+      <h2>Mesas</h2>
+      <div class="small">Clique para abrir/selecionar. Shift+clique alterna ocupado/livre sem fechar pedido.</div>
+      <div style="height:12px"></div>
+      <div id="mesas" class="mesas-grid"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Pedido / Caixa -->
+  <div class="right-col">
+    <div class="card">
+      <h2>Pedido / Caixa</h2>
+      <div class="spaced small" style="margin-bottom:8px">
+        <div>Mesa selecionada: <strong id="mesaSelecionada">Nenhuma</strong></div>
+        <div class="tag">Itens: <span id="countItens">0</span></div>
+      </div>
+
+      <div class="carrinho">
+        <ul id="itensCarrinho"></ul>
+        <div class="spaced" style="margin-top:8px">
+          <div class="small">Total</div>
+          <div style="font-weight:700">R$ <span id="totalValor">0.00</span></div>
+        </div>
+      </div>
+
+      <div style="margin-top:10px">
+        <h3 style="font-size:14px;margin:6px 0">Adicionar item manual</h3>
+        <input id="itemNomeManual" type="text" placeholder="Nome do item">
+        <input id="itemPrecoManual" type="number" step="0.01" placeholder="Preço (R$)">
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button id="btnAddManual" class="btn primary">Adicionar</button>
+          <button id="btnLimpar" class="btn ghost">Limpar pedido</button>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0">
+
+      <div class="small">Caixa</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+        <div style="font-size:20px;font-weight:700">R$ <span id="saldoCaixa">0.00</span></div>
+        <div style="flex:1" class="small">Saldo em caixa</div>
+      </div>
+
+      <div class="actions">
+        <button id="btnFecharConta" class="btn primary">Fechar conta</button>
+        <button id="btnSangria" class="btn ghost">Sangria</button>
+        <button id="btnImprimir" class="btn ghost">Imprimir comanda</button>
+      </div>
+
+      <div style="margin-top:10px">
+        <label class="small">Histórico de vendas</label>
+        <select id="historico" size="6" style="width:100%;padding:8px;border-radius:8px;border:1px solid #e6edf6;margin-top:6px"></select>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button id="btnExport" class="btn ghost">Exportar CSV</button>
+          <button id="btnPDF" class="btn ghost">Gerar relatório em PDF</button>
+          <button id="btnLimparVendas" class="btn ghost">Limpar vendas</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>Protótipo — salvar localmente. Posso adaptar para Firebase / backend quando quiser.</footer>
+
+<!-- jsPDF CDN -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+/* ========== ESTADO E CONFIG ========== */
+const DEFAULT_N_MESAS = 12;
+const LS_KEY = 'pdv_v2_state';
+const LS_PRODS = 'pdv_v2_products';
+
+let state = {
+  mesas: [], // {id, ocupado, itens: [{nome, preco, qte}], abertoEm}
+  caixa: { saldo: 0, vendas: [] }, // vendas: [{mesa, total, itens, data}]
+  selecionada: null,
+  nMesas: DEFAULT_N_MESAS
+};
+
+const produtosPadrao = [
+  { nome: 'Café', preco: 4.50 },
+  { nome: 'Suco', preco: 6.00 },
+  { nome: 'Pastel', preco: 8.00 },
+  { nome: 'Refrigerante', preco: 5.50 },
+  { nome: 'Porção', preco: 20.00 }
+];
+
+/* ========== UTIL / INICIALIZAÇÃO ========== */
+function nowStr(){ return new Date().toLocaleString(); }
+
+function carregar(){
+  document.getElementById('dataAgora').textContent = new Date().toLocaleString();
+
+  const prods = JSON.parse(localStorage.getItem(LS_PRODS) || 'null') || produtosPadrao;
+  localStorage.setItem(LS_PRODS, JSON.stringify(prods));
+  renderProdutos(prods);
+
+  const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+  if(s){ state = s; }
+  else {
+    state.nMesas = DEFAULT_N_MESAS;
+    for(let i=1;i<=state.nMesas;i++) state.mesas.push({ id:i, ocupado:false, itens:[], abertoEm:null });
+  }
+  document.getElementById('inputNumMesas').value = state.nMesas;
+  renderMesas();
+  renderPedido();
+  renderCaixa();
+}
+
+/* ========== RENDERIZAÇÃO ========== */
+function renderProdutos(list){
+  const wrap = document.getElementById('produtos'); wrap.innerHTML = '';
+  list.forEach(p => {
+    const div = document.createElement('div'); div.className = 'product';
+    div.innerHTML = `<strong>${p.nome}</strong><small>R$ ${Number(p.preco).toFixed(2)}</small>`;
+    div.onclick = ()=> addProdutoAoPedido(p);
+    wrap.appendChild(div);
+  });
+}
+
+function renderMesas(){
+  const cont = document.getElementById('mesas'); cont.innerHTML = '';
+  state.mesas.forEach(m => {
+    const el = document.createElement('div'); el.className = 'mesa ' + (m.ocupado ? 'ocupada' : 'livre');
+    el.innerHTML = `<h3>Mesa ${m.id}</h3><div class="status">${m.ocupado ? 'Ocupada' : 'Livre'}</div><div class="small">Itens: ${m.itens.length}</div>`;
+    el.onclick = (ev) => { if(ev.shiftKey) toggleOcupada(m.id); else selectMesa(m.id); };
+    cont.appendChild(el);
+  });
+}
+
+function renderPedido(){
+  const sel = state.selecionada;
+  document.getElementById('mesaSelecionada').textContent = sel ? ('Mesa ' + sel) : 'Nenhuma';
+  const ul = document.getElementById('itensCarrinho'); ul.innerHTML = '';
+  if(!sel){ document.getElementById('totalValor').textContent = '0.00'; document.getElementById('countItens').textContent = '0'; return; }
+  const mesa = state.mesas.find(x=>x.id===sel);
+  mesa.itens.forEach((it, idx) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<div style="display:flex;gap:8px;align-items:center;"><div class="qty"><button data-action="dec" data-idx="${idx}">-</button><strong style="min-width:18px;text-align:center">${it.qte}</strong><button data-action="inc" data-idx="${idx}">+</button></div><div>${it.nome}</div></div><div>R$ ${(it.preco*it.qte).toFixed(2)} <button data-idx='${idx}' style="margin-left:8px">✖</button></div>`;
+    // qty buttons
+    li.querySelectorAll('button[data-action]').forEach(btn => {
+      btn.onclick = (e) => {
+        const action = e.target.getAttribute('data-action');
+        const i = Number(e.target.getAttribute('data-idx'));
+        if(action === 'inc'){ mesa.itens[i].qte += 1; saveRender(); }
+        if(action === 'dec'){ if(mesa.itens[i].qte > 1) mesa.itens[i].qte -= 1; else if(confirm('Remover item?')){ mesa.itens.splice(i,1); } saveRender(); }
+      };
+    });
+    // remove button
+    li.querySelector("button[data-idx]:not([data-action])").onclick = ()=>{
+      if(confirm('Remover este item?')){ mesa.itens.splice(idx,1); saveRender(); }
+    };
+    ul.appendChild(li);
+  });
+  const total = mesa.itens.reduce((s,i)=>s + i.preco*i.qte, 0);
+  document.getElementById('totalValor').textContent = total.toFixed(2);
+  document.getElementById('countItens').textContent = mesa.itens.reduce((s,i)=>s+i.qte,0);
+}
+
+function renderCaixa(){
+  document.getElementById('saldoCaixa').textContent = state.caixa.saldo.toFixed(2);
+  const sel = document.getElementById('historico'); sel.innerHTML = '';
+  state.caixa.vendas.slice().reverse().forEach(v => {
+    const opt = document.createElement('option');
+    opt.text = `${v.data} | Mesa ${v.mesa} | R$ ${v.total.toFixed(2)}`;
+    sel.add(opt);
+  });
+}
+
+/* ========== AÇÕES ========== */
+function selectMesa(id){ state.selecionada = id; renderPedido(); saveState(); }
+function toggleOcupada(id){ const m = state.mesas.find(x=>x.id===id); m.ocupado = !m.ocupado; if(!m.ocupado) m.itens = []; saveRender(); }
+
+function addProdutoAoPedido(prod){
+  if(!state.selecionada){ alert('Selecione uma mesa antes de adicionar itens.'); return; }
+  const mesa = state.mesas.find(x=>x.id===state.selecionada); mesa.ocupado = true;
+  const existente = mesa.itens.find(i=>i.nome===prod.nome && Number(i.preco)===Number(prod.preco));
+  if(existente) existente.qte += 1;
+  else mesa.itens.push({ nome: prod.nome, preco: Number(prod.preco), qte: 1 });
+  saveRender();
+}
+
+function adicionarManual(){
+  const nome = document.getElementById('itemNomeManual').value.trim();
+  const preco = parseFloat(document.getElementById('itemPrecoManual').value);
+  if(!nome || isNaN(preco)) return alert('Preencha nome e preço corretamente');
+  if(!state.selecionada) return alert('Selecione uma mesa');
+  const mesa = state.mesas.find(x=>x.id===state.selecionada); mesa.ocupado = true;
+  const existente = mesa.itens.find(i=>i.nome===nome && Number(i.preco)===Number(preco));
+  if(existente) existente.qte += 1;
+  else mesa.itens.push({ nome, preco, qte: 1 });
+  document.getElementById('itemNomeManual').value=''; document.getElementById('itemPrecoManual').value='';
+  saveRender();
+}
+
+function limparPedido(){
+  if(!state.selecionada) return;
+  const mesa = state.mesas.find(x=>x.id===state.selecionada);
+  if(confirm('Limpar pedido desta mesa?')){ mesa.itens = []; mesa.ocupado = false; state.selecionada = null; saveRender(); }
+}
+
+/* Fechar conta com cálculo de troco + opção imprimir/baixar recibo */
+function fecharConta(){
+  if(!state.selecionada) return alert('Selecione uma mesa para fechar.');
+  const mesa = state.mesas.find(x=>x.id===state.selecionada);
+  if(mesa.itens.length === 0) return alert('Mesa sem itens.');
+  const total = mesa.itens.reduce((s,i)=>s + i.preco*i.qte, 0);
+
+  // pedir valor pago ao cliente
+  let pagoStr = prompt(`Total R$ ${total.toFixed(2)}\nDigite o valor pago pelo cliente (ex: 50.00):`, total.toFixed(2));
+  if(pagoStr === null) return; // cancelou
+  pagoStr = pagoStr.replace(',', '.').trim();
+  const pago = parseFloat(pagoStr);
+  if(isNaN(pago) || pago < total){ return alert('Valor pago inválido ou insuficiente.'); }
+
+  const troco = +(pago - total).toFixed(2);
+
+  const venda = { mesa: mesa.id, total, itens: JSON.parse(JSON.stringify(mesa.itens)), data: nowStr(), pago, troco };
+  state.caixa.saldo += total; state.caixa.vendas.push(venda);
+
+  // gerar recibo (janela print) e perguntar se deseja baixar PDF
+  if(confirm(`Conta fechada. Total R$ ${total.toFixed(2)}. Pago R$ ${pago.toFixed(2)}. Troco R$ ${troco.toFixed(2)}.\nDeseja imprimir/baixar o recibo agora?`)){
+    imprimirRecibo(venda);
+  }
+
+  // limpar mesa
+  mesa.itens = []; mesa.ocupado = false; state.selecionada = null;
+  saveRender();
+}
+
+/* Sangria */
+function sangria(){
+  const qStr = prompt('Valor da sangria (R$):','0.00');
+  if(qStr === null) return;
+  const q = parseFloat(qStr.replace(',', '.'));
+  if(isNaN(q) || q <= 0) return alert('Valor inválido');
+  if(q > state.caixa.saldo) return alert('Saldo insuficiente');
+  state.caixa.saldo -= q;
+  state.caixa.vendas.push({ mesa: 'SANGRIA', total: -q, itens: [], data: nowStr() });
+  saveRender();
+}
+
+/* Export CSV */
+function exportCSV(){
+  if(state.caixa.vendas.length === 0) return alert('Sem vendas');
+  const rows = ['data,mesa,total,pago,troco,itens'];
+  state.caixa.vendas.forEach(v => {
+    const itens = v.itens ? v.itens.map(it => `${it.qte}x ${it.nome}`).join(';') : '';
+    rows.push(`"${v.data}","${v.mesa}","${(v.total||0).toFixed(2)}","${(v.pago||'').toString()}","${(v.troco||'').toString()}","${itens}"`);
+  });
+  const csv = rows.join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'vendas_pdv.csv'; a.click(); URL.revokeObjectURL(url);
+}
+
+/* Gerar relatório em PDF (todas as vendas atualmente no estado) */
+async function gerarPDF(){
+  if(state.caixa.vendas.length === 0) return alert('Sem vendas para gerar PDF');
+  // usar jsPDF
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit: 'pt', format: 'a4'});
+  const margin = 40;
+  let y = margin;
+  doc.setFontSize(16); doc.text('Relatório de Vendas - No Click', margin, y); y += 20;
+  doc.setFontSize(11); doc.text(`Data: ${nowStr()}`, margin, y); y += 18;
+  doc.setFontSize(10);
+
+  // cabeçalho tabela
+  doc.text('Data', margin, y); doc.text('Mesa', margin+150, y); doc.text('Total (R$)', margin+240, y); y += 14;
+  doc.setLineWidth(0.5); doc.line(margin, y, 560, y); y += 8;
+
+  state.caixa.vendas.forEach(v => {
+    if(y > 760){ doc.addPage(); y = margin; }
+    doc.text(String(v.data), margin, y);
+    doc.text(String(v.mesa), margin+150, y);
+    doc.text((v.total||0).toFixed(2), margin+240, y);
+    y += 14;
+    if(v.itens && v.itens.length > 0){
+      const itensStr = v.itens.map(it => `${it.qte}x ${it.nome}`).join(', ');
+      doc.setFontSize(9); doc.text(`Itens: ${itensStr}`, margin+10, y); doc.setFontSize(10);
+      y += 14;
+    }
+  });
+
+  doc.setFontSize(11); doc.text(`\nSaldo atual: R$ ${state.caixa.saldo.toFixed(2)}`, margin, y+10);
+  doc.save('relatorio_vendas.pdf');
+}
+
+/* Imprimir/abrir recibo em nova janela (formato amigável para impressão) */
+function imprimirRecibo(venda){
+  const html = `
+    <html>
+    <head>
+      <meta charset="utf-8" />
+      <title>Recibo - Mesa ${venda.mesa}</title>
+      <style>
+        body{font-family:Arial,Helvetica,sans-serif;padding:18px;color:#111}
+        .box{max-width:380px;margin:0 auto}
+        h2{text-align:center}
+        .line{display:flex;justify-content:space-between}
+        ul{padding-left:16px}
+        .total{font-weight:700;margin-top:8px}
+      </style>
+    </head>
+    <body>
+      <div class="box">
+        <h2>No Click — Recibo</h2>
+        <div class="line"><div>Data:</div><div>${venda.data}</div></div>
+        <div class="line"><div>Mesa:</div><div>${venda.mesa}</div></div>
+        <hr>
+        <ul>
+          ${venda.itens.map(it=>`<li>${it.qte}x ${it.nome} — R$ ${(it.preco*it.qte).toFixed(2)}</li>`).join('')}
+        </ul>
+        <div class="line total"><div>Total:</div><div>R$ ${venda.total.toFixed(2)}</div></div>
+        ${venda.pago ? `<div class="line"><div>Pago:</div><div>R$ ${venda.pago.toFixed(2)}</div></div>` : ''}
+        ${venda.troco ? `<div class="line"><div>Troco:</div><div>R$ ${venda.troco.toFixed(2)}</div></div>` : ''}
+        <hr>
+        <div style="text-align:center;font-size:12px;color:#666">Obrigado! Volte sempre.</div>
+      </div>
+    </body>
+    </html>
+  `;
+  const w = window.open('', '_blank', 'width=420,height=700');
+  w.document.write(html);
+  w.document.close();
+  w.focus();
+  // aguardar e chamar print (alguns navegadores bloqueiam auto-print)
+  setTimeout(()=>{ w.print(); }, 500);
+}
+
+/* ========== SALVAMENTO ========== */
+function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function saveRender(){ saveState(); renderMesas(); renderPedido(); renderCaixa(); }
+function resetProdutos(){ if(confirm('Resetar lista de produtos para padrão?')){ localStorage.removeItem(LS_PRODS); location.reload(); } }
+function limparVendas(){ if(confirm('Limpar todo o histórico de vendas?')){ state.caixa.vendas = []; state.caixa.saldo = 0; saveRender(); } }
+
+/* ========== EVENTOS UI ========== */
+document.getElementById('btnAddProd').onclick = ()=>{
+  const nome = document.getElementById('novoNome').value.trim();
+  const preco = parseFloat(document.getElementById('novoPreco').value);
+  if(!nome || isNaN(preco)) return alert('Preencha nome e preço');
+  const prods = JSON.parse(localStorage.getItem(LS_PRODS) || '[]');
+  prods.push({ nome, preco });
+  localStorage.setItem(LS_PRODS, JSON.stringify(prods));
+  document.getElementById('novoNome').value=''; document.getElementById('novoPreco').value='5.00';
+  renderProdutos(prods);
+};
+
+document.getElementById('btnResetProds').onclick = resetProdutos;
+document.getElementById('btnAddManual').onclick = adicionarManual;
+document.getElementById('btnLimpar').onclick = limparPedido;
+document.getElementById('btnFecharConta').onclick = fecharConta;
+document.getElementById('btnSangria').onclick = sangria;
+document.getElementById('btnExport').onclick = exportCSV;
+document.getElementById('btnPDF').onclick = gerarPDF;
+document.getElementById('btnLimparVendas').onclick = limparVendas;
+document.getElementById('btnImprimir').onclick = ()=>{
+  // imprime o pedido atual - gera recibo simples (sem fechar)
+  const sel = state.selecionada;
+  if(!sel) return alert('Selecione uma mesa para imprimir comanda');
+  const mesa = state.mesas.find(x=>x.id === sel);
+  if(!mesa || mesa.itens.length === 0) return alert('Mesa sem itens');
+  const pseudoVenda = { mesa: mesa.id, total: mesa.itens.reduce((s,i)=>s+i.preco*i.qte,0), itens: mesa.itens, data: nowStr() };
+  imprimirRecibo(pseudoVenda);
+};
+
+document.getElementById('inputNumMesas').onchange = (e) => {
+  const v = parseInt(e.target.value);
+  if(isNaN(v) || v < 1 || v > 50) return alert('Número inválido (1-50)');
+};
+
+document.getElementById('btnRedefinirMesas').onclick = ()=>{
+  const n = parseInt(document.getElementById('inputNumMesas').value);
+  if(!confirm(`Redefinir para ${n} mesas? Isso limpará pedidos atuais.`)) return;
+  state.nMesas = n;
+  state.mesas = [];
+  for(let i=1;i<=n;i++) state.mesas.push({ id:i, ocupado:false, itens:[], abertoEm:null });
+  state.selecionada = null;
+  saveRender();
+};
+
+/* ========== INICIALIZAÇÃO FINAL ========== */
+carregar();
+</script>
+</body>
+</html>
+
+
+
